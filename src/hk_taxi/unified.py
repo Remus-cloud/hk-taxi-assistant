@@ -46,6 +46,7 @@ def compact_state(state):
           'kind':endpoint['anchor']['kind'],'selected_id':endpoint.get('selected_id'),
           'selection_basis':endpoint.get('selection_basis'),
           'candidates':[{k:c[k] for k in ['id','name','kind']} for c in endpoint['candidates']]}
+    result['pending_trip']=deepcopy(state.get('pending_trip'))
     result['pending_followup']=state.get('pending_followup')
     result['last_assistant_answer']=(state.get('last_assistant_answer') or '')[-1200:]
     result['recent_turns']=[{'question':h['question'],'answer':h.get('answer','')[:800]} for h in state.get('history',[])[-2:] if 'question' in h]
@@ -158,7 +159,9 @@ def apply_plan(state,plan,backend):
             if old is None or not same_place or (patch['kind']!='auto' and patch['kind']!=old['anchor']['kind']):
                 try: result[side]=backend.discover(patch['query'],patch['kind'])
                 except (MapError,ValueError) as exc:
-                    raise type(exc)(('起点' if side=='origin' else '终点')+'“'+patch['query']+'”：'+str(exc)) from None
+                    exc.failed_side=side
+                    exc.args=((('起点' if side=='origin' else '终点')+'“'+patch['query']+'”：'+str(exc)),)
+                    raise exc from None
                 if side=='origin' and old is not None and not same_place and result['conditions'].get('boarding_type')=='cross_harbour_stand':
                     result['conditions']['boarding_type']='ordinary'
         if plan[side+'_choice']:
@@ -285,6 +288,8 @@ def journey_text(state,results,note,language='zh-Hans'):
             lines.append((en+' represented by: ' if english else zh+'代表地点：')+(a.get('name_en') or a['name'] if english else a['name'])+'。')
     broad=any(e and e['anchor']['kind']=='area' for e in [state.get('origin'),state.get('destination')])
     if broad or any(e and e['anchor'].get('representative') for e in [state.get('origin'),state.get('destination')]):lines.append('This rough estimate uses nearby representative locations. Do you have a specific street corner or entrance?' if english else '这是按附近代表地点给出的粗估。你有更具体的街口或入口吗？')
+    from .place_access import append_place_assumptions
+    append_place_assumptions(lines,state,language)
     return script_text('  \n'.join(lines),language),registry
 
 class UnifiedAssistant:
@@ -306,7 +311,9 @@ class UnifiedAssistant:
     def resolve_place(self,query,kind,rows):
         from .place_resolution import propose
         if self.budget: self.budget.reserve('router')
-        proposal,audit=propose(self.router,query,kind,rows)
+        purpose=getattr(getattr(self.backend,'client',None),'resolution_purpose',None) or 'identify_place'
+        proposal,audit=propose(self.router,query,kind,rows,purpose=purpose)
+        audit['purpose']=purpose
         self.place_resolution_audit.append(audit)
         return proposal
     def route(self,question,state):

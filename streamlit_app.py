@@ -27,12 +27,18 @@ with st.sidebar:
     st.segmented_control('回答语言',list(LANGUAGES),default='跟随提问',required=True,key='reply_language',width='stretch')
     st.divider()
     origin,destination,luggage=trip_summary(chat.state)
-    st.markdown('**当前行程**')
+    pending_trip=chat.state.get('pending_trip')
+    if pending_trip:
+        st.markdown('**待完成估价**')
+        st.caption((pending_trip.get('origin_query') or '待补充起点')+' → '+(pending_trip.get('destination_query') or '待补充终点'))
+        st.markdown('**上次已解析行程**')
+    else:
+        st.markdown('**当前行程**')
     if origin or destination:
         st.caption('起点');st.markdown(origin or '待补充')
         st.caption('终点');st.markdown(destination or '待补充')
         if luggage and luggage!='unknown':st.caption('行李：'+('不带行李' if luggage=='none' else luggage))
-    else:st.caption('告诉我起点和终点，再补充具体上落客位置。')
+    else:st.caption('补充地点或选择设施后可以继续估价。' if pending_trip else '告诉我起点和终点，再补充具体上落客位置。')
     if chat.messages:
         st.download_button('导出本次对话',data=chat.export_text(),file_name='hk-taxi-chat.txt',mime='text/plain',icon=':material/download:',width='stretch',on_click='ignore',key='export_chat')
 

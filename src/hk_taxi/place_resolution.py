@@ -10,7 +10,8 @@ reference_index只能是输入rows中的index，指向与用户目标明确相�
 alias用于明确的简称/英文别名，queries可给1至2个完整正式地名以供官方API再查；如果已有正确候选，reference_index直接选它，queries可为空。
 visitor_hub用于用户问整个景区、山顶等泛地点：优先提出主要游客广场、游客中心、停车场或缆车终点设施的完整名称供官方再查，不把步行山径顶点或观景亭当作的士入口。reference_index尽可能指向现有相关景区地标，代码会核对新设施与该地标的距离。
 queries最多2个，不填坐标、不填地址推测。大型医院/大学如只给总名，可用其正式地点及附近道路代表，不替用户指定某栋楼。
-同名但不同地区且无充分上下文区分时用ambiguous；不要仅因检索排序就声称唯一。无法建立关系则no_match。'''
+同名但不同地区且无充分上下文区分时用ambiguous；不要仅因检索排序就声称唯一。无法建立关系则no_match。
+purpose=find_vehicle_access 表示已经识别地标但没有道路接入；此时用visitor_hub提出附近主要游客设施或真实车辆入口，不重复选择同一个山峰或步行地标。不编造坐标、道路或地名；不确定关系就ambiguous/no_match。'''
 
 
 def useful(row):
@@ -76,10 +77,10 @@ def select_anchor(query,rows,kind='auto'):
     return anchor_from(query,best[2],best[1],kind,best[3])
 
 
-def propose(generator,query,kind,rows):
+def propose(generator,query,kind,rows,purpose='identify_place'):
     cards=[dict(index=i,name_zh=row.get('nameZH',''),name_en=row.get('nameEN',''),address=row.get('addressZH',''))
            for i,row in enumerate(rows[:15]) if useful(row) and position(row)]
-    response=generator.generate(json.dumps({'query':query,'kind':kind,'rows':cards},ensure_ascii=False),RESOLVER_SYSTEM)
+    response=generator.generate(json.dumps({'query':query,'kind':kind,'rows':cards,'purpose':purpose},ensure_ascii=False),RESOLVER_SYSTEM)
     if response.truncated or response.unexpected_thinking:raise ValueError('地点别名解析未完成，请补充正式名称。')
     try:
         data=json.loads(response.answer)
@@ -94,7 +95,8 @@ def propose(generator,query,kind,rows):
     return data,{'query':query,'proposal':data,'usage':response.usage,'model':response.returned_model}
 
 
-def resolve_anchor(client,query,kind):
+def resolve_anchor(client,query,kind,_context=None):
+    context={} if _context is None else _context
     rows=client.locations(query)
     # Request the exact station name instead of depending on the first 50 broad
     # search hits. A similarly named village must not suppress the urban station.
@@ -109,14 +111,14 @@ def resolve_anchor(client,query,kind):
     if kind=='auto':
         try:return select_anchor(query,rows,'area'),rows
         except ValueError:pass
-    resolver=getattr(client,'place_resolver',None)
-    if resolver is None:raise original_error
-    proposal=resolver(query,kind,rows)
+    from .place_access import ask_resolver
+    proposal=ask_resolver(client,query,kind,rows,context)
+    if proposal is None:raise original_error
     if proposal['relation']=='ambiguous':
         raise ValueError('“'+query+'”有多个可能地点，你指哪一处？请补充名称或地区。')
     if proposal['relation']=='no_match':raise original_error
     index=proposal['reference_index'];reference=rows[index] if index is not None else None
-    if proposal['relation']=='alias' and reference is not None and not proposal['queries']:
+    if proposal['relation']=='alias' and reference is not None:
         return anchor_from(query,reference,index,kind,'semantic_alias'),rows
     if not proposal['queries']:raise original_error
     for lookup in proposal['queries']:
@@ -134,9 +136,13 @@ def resolve_anchor(client,query,kind):
 
 
 def discover_place(client,query,kind,stands):
-    anchor,_=resolve_anchor(client,query,kind)
+    context={}
+    anchor,rows=resolve_anchor(client,query,kind,context)
     nodes,ways=client.geometry(anchor['coordinate'])
     result=candidates_for(anchor,nodes,ways,stands,client.config)
     if not result['candidates']:
-        raise ValueError('已找到“'+anchor['name']+'”，但附近未找到可驾车接近的代表点；请补充附近道路或入口。')
+        from .place_access import recover_access,AccessChoiceRequired
+        recovered=recover_access(client,query,kind,anchor,rows,stands,context)
+        if recovered is not None:return recovered
+        raise AccessChoiceRequired('已找到“'+anchor['name']+'”，但附近未找到可驾车接近的代表点；请补充附近道路或入口。')
     return result

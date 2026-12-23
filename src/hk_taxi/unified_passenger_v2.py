@@ -75,6 +75,8 @@ def journey_text_v2(state,results,note,language='zh-Hans'):
         if 'guide_dog_not_automatically_charged_as_pet' in missing:lines.append('No ordinary-pet fee has been applied to the guide dog; its charging position needs separate evidence.' if en else '没有把导盲犬自动按普通宠物加费；该项需另据适用资料确认。')
     if any(r.get('route_advisories') for r in quotes):lines.append('The route may involve access restrictions.' if en else '路线可能涉及通行限制。')
     if any(e and (e['anchor'].get('representative') or e['anchor']['kind']=='area') for e in [state.get('origin'),state.get('destination')]):lines.append('This uses the named representative pickup points. A specific street corner or entrance can refine it.' if en else '这是按上方列出的代表接入点给出的粗估；补充具体街口或入口可以更准。')
+    from .place_access import append_place_assumptions
+    append_place_assumptions(lines,state,language)
     return script_text('  \n'.join(lines),language),registry
 
 def facility_text(root,state,plan,backend,language,previous_state=None):
@@ -131,6 +133,8 @@ class UnifiedAssistant(OriginalAssistant):
         super().__init__(root,**kwargs)
         self.schema=json.loads((self.root/'prompts/passenger_v2/router.schema.json').read_text(encoding='utf-8'))
         self.router_system=(self.root/'prompts/passenger_v2/router.system.txt').read_text(encoding='utf-8')
+        from .pending_trip import ROUTER_HINT
+        self.router_system+='\n'+ROUTER_HINT
     def get_rag(self):
         if self.rag is None:
             frozen=super().get_rag();self.rag=ExpandedRag(self.root,frozen,self.reranker_arm)
@@ -160,7 +164,14 @@ class UnifiedAssistant(OriginalAssistant):
             plan,route_audit=self.route(question,state)
             from .journey_context import repair
             original_plan=deepcopy(plan)
-            plan,context_audit=repair(question,state,plan)
+            from .pending_trip import repair_pending_trip
+            plan,draft_audit=repair_pending_trip(question,state,plan)
+            if draft_audit.get('resumed_pending_trip'):
+                context_audit=draft_audit
+            else:
+                plan,context_audit=repair(question,state,plan)
+                if draft_audit.get('changed'):
+                    context_audit=dict(context_audit,changed=True,pending_trip_repair=draft_audit)
             record.update(plan=plan,router=route_audit,router_plan_before_context=original_plan,context_resolution=context_audit)
         except PlanError as exc:
             from .structured_guard import script_text
@@ -178,6 +189,8 @@ class UnifiedAssistant(OriginalAssistant):
         except (PlanError,MapError,ValueError) as exc:
             # A failed endpoint update is atomic; rule evidence may still be answered.
             working=deepcopy(before);record['journey_note']=str(exc);record['slot_update_failed']=True
+            from .pending_trip import remember_failed_trip
+            remember_failed_trip(working,plan,exc)
         facility_block,facility_citations=('',[]) if record.get('slot_update_failed') else facility_text(self.root,working,plan,self.backend,selected_language,before)
         record['facilities']=working.get('pickup_facilities')
         record['place_resolution_audit']=getattr(self,'place_resolution_audit',[])[resolution_start:]
@@ -258,6 +271,8 @@ class UnifiedAssistant(OriginalAssistant):
                 text.append(str(exc))
         elif general and not generate:
             text.append('【本轮仅记录一般问题路由，未调用回答或联网工具。】')
+        from .pending_trip import finish_pending_trip
+        finish_pending_trip(working,plan,record['journey_results'],record.get('slot_update_failed',False))
         from .journey_context import update_pending
         update_pending(working,plan,'\n\n'.join(text),record['journey_results'])
         working['history'].append({'question':question,'answer':'\n\n'.join(text),'plan':plan,'previous_slots':compact_state(before)})

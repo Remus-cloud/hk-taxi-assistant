@@ -1,0 +1,44 @@
+{
+  "version": "official-place-access-relations-v1",
+  "coordinate_policy": "Coordinates always obtained from official geocoding, not stored or generated here",
+  "relations": [
+    {
+      "id": "peak-visitor-area-galleria",
+      "approval_status": "verified_official_relation",
+      "entity_names": [
+        "太平山",
+        "太平山頂",
+        "山頂",
+        "扯旗山",
+        "The Peak",
+        "Victoria Peak"
+      ],
+      "facility_query": "山頂廣場",
+      "facility_names": [
+        "山頂廣場",
+        "The Peak Galleria",
+        "Peak Galleria"
+      ],
+      "source_url": "https://www.discoverhongkong.com/tc/place-to-go/travel.guide-peak-galleria.html",
+      "evidence_summary": "香港旅游发展局将山顶广场介绍为太平山顶的地标；用于游客到达区域的代表估价，不代表地理山峰或已确认上落客许可。"
+    },
+    {
+      "id": "ocean-park-main-entry-station",
+      "approval_status": "verified_official_relation",
+      "entity_names": [
+        "海洋公園",
+        "Ocean Park",
+        "香港海洋公園"
+      ],
+      "facility_query": "海洋公園站",
+      "facility_names": [
+        "海洋公園站",
+        "港鐵海洋公園站",
+        "Ocean Park Station",
+        "MTR Ocean Park Station"
+      ],
+      "source_url": "https://www.oceanpark.com.hk/tc/park-information/how-to-get-there-public-transportation",
+      "evidence_summary": "海洋公园官方交通说明将海洋公园站与正门入口关联；仅用车站附近地面道路作为园区正门区域的代表，不视为允许在车站任意位置停车。"
+    }
+  ]
+}

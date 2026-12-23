@@ -25,15 +25,17 @@
     "Different evidence types are retained so nearby official stands do not remove every entrance alternative."
   ],
   "place_resolution": {
-    "revision": "v2",
+    "revision": "v3",
     "area_policy": "query exact same-name station before geographic duplicates",
     "name_completion": "unique cluster, one missing Chinese character, query length >=4",
     "semantic_fallback": "same Qwen proposes aliases/visitor facilities; official API supplies coordinates",
-    "max_semantic_calls_per_endpoint": 1,
+    "max_semantic_calls_per_endpoint": 2,
     "max_official_proposed_queries": 2,
     "visitor_hub_reference_radius_m": 400,
-    "note": "No place-name or coordinate lookup table; semantic queries must remain within the existing 400m landmark neighbourhood.",
-    "station_prefixes": "港铁/港鐵/MTR are transport labels, not part of the station identity"
+    "note": "Road access search stays within 400m of the chosen facility; a farther visitor facility requires a verified official entity-to-facility relation or explicit user confirmation. No automatic edit-distance correction threshold.",
+    "station_prefixes": "港铁/港鐵/MTR are transport labels, not part of the station identity",
+    "remote_facility_policy": "official_relation_or_confirm",
+    "access_relations_file": "data/reference/place_access_relations_v1.json"
   },
   "route_warning_policy": {
     "nonblocking": {

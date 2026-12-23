@@ -1,2 +1,5 @@
 # Preserve reviewed file bytes across Git checkouts; runtime inputs are SHA256-pinned.
 * -text
+
+# Preserve byte-pinned CRLF inputs while still checking real trailing whitespace.
+* whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

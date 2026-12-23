@@ -13,6 +13,7 @@
 | `data/reference/structured_rules.json` | 结构化事实规则与证据映射 |
 | `data/reference/evidence/` | 规则校验所需的提取证据 |
 | `data/reference/harbour_geometry_v1.json` | 隧道线形及来源信息 |
+| `data/reference/place_access_relations_v1.json` | 有官方出处的场所与游客到达设施关系，不含坐标或专用路线 |
 | `data/manifests/sources.json` | 文档来源、定位及 chunk ID |
 | `data/manifests/runtime_inputs.json` | 当前输入版本与逐文件 SHA256 |
 
