@@ -15,6 +15,7 @@ from opencc import OpenCC
 from pyproj import Transformer
 from dotenv import dotenv_values
 from .fare_calculator import load_distance_rule, calculate_distance
+from .map_services import ORS_DIRECTIONS_URL, http_error_message
 
 _CC=OpenCC('t2s')
 _TRANSFORM=Transformer.from_crs(2326,4326,always_xy=True,allow_ballpark=False)
@@ -191,7 +192,7 @@ class MapClient:
                         method='POST' if body is not None else 'GET')
             with build_opener(NoRedirect()).open(req,timeout=self.config['timeout_seconds']) as response:
                 return response.read()
-        except HTTPError as exc: raise MapError(f'HTTP {exc.code}; no automatic retry.') from None
+        except HTTPError as exc: raise MapError(http_error_message(exc.code, 'ORS' if key else 'map')) from None
         except (URLError,OSError,TimeoutError): raise MapError('Network/TLS error or timeout; no automatic retry.') from None
 
     def locations(self,query):
@@ -218,7 +219,7 @@ class MapClient:
         payload={'coordinates':[p['coordinate'] for p in [a]+list(via or [])+[b]],'extra_info':['tollways'],
                  'options':{'avoid_features':['ferries'],'avoid_borders':'all'}}
         self.ors_calls+=1
-        data=json.loads(self._request('https://api.openrouteservice.org/v2/directions/driving-car/geojson',payload,key))
+        data=json.loads(self._request(ORS_DIRECTIONS_URL,payload,key))
         return inspect_route(data,a,b)
 
 

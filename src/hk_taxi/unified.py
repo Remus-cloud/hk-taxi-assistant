@@ -225,6 +225,14 @@ def journey_text(state,results,note,language='zh-Hans'):
             message=note
         elif note and 'predates the effective' in note:
             message='The configured tariff does not cover that historical date.' if english else '当前这套收费规则不适用于你查询的历史日期。'
+        elif any('HTTP 410' in r.get('error','') for r in results):
+            message='The route service endpoint has been retired. Update the application before trying again.' if english else '路线服务接口已停用，需要更新程序后再试。'
+        elif any('HTTP 401' in r.get('error','') for r in results):
+            message='Route service authentication failed. Check the local API Key configuration.' if english else '路线服务认证失败，请检查本地 API Key 配置。'
+        elif any('HTTP 403' in r.get('error','') for r in results):
+            message='The route service denied access. Check account permissions or available quota.' if english else '路线服务拒绝访问，请检查账号权限或可用额度。'
+        elif any('HTTP 404' in r.get('error','') for r in results):
+            message='The route service endpoint was not found. Check the application configuration.' if english else '路线服务地址不可用，请检查程序接口配置。'
         elif any('HTTP 429' in r.get('error','') for r in results):
             message='The route service is rate-limited. Please try again shortly.' if english else '路线服务暂时限流，请稍后再试。'
         elif any('timeout' in r.get('error','').lower() or 'Network/TLS' in r.get('error','') for r in results):
